@@ -37,7 +37,7 @@ const OPTIONS = {
     allow: {
       phones: ["+1 912 555 0143"],
       emails: ["help@example.com"],
-      handles: ["@support", "example_support"],
+      handles: ["@example_help", "example_support"],
       domains: ["example.com", "t.me"],
     },
   },

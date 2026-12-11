@@ -4,7 +4,7 @@ All notable changes to this package. Versions follow [semantic versioning](https
 
 ## 0.1.0 (2026-12-11)
 
-- JavaScript port of targa-profile 0.1.1 (Rust): `scanProfile(profile,
+- JavaScript port of targa-profile 0.1.2 (Rust): `scanProfile(profile,
   options)` returns a `ProfileReport` with every finding (a `targa-finding`
   object with its field and a span in that field) and a risk (`none`, `low`,
   `medium`, `high`) by the same rule. `report.toRust()` gives exactly the
