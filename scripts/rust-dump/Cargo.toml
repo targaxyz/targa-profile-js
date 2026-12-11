@@ -1,0 +1,23 @@
+[package]
+name = "profile-dump"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Writes the Rust answers the parity test replays: see scripts/make-fixture.mjs.
+[dependencies]
+targa-profile = { path = "../../../targa-profile-rs", features = ["serde", "qr"] }
+serde_json = "1"
+qrcode = { version = "0.14", default-features = false }
+
+[workspace]
+
+# The Rust repos checked out next to this one, so the answers come from the
+# same code the JavaScript dependencies were ported from.
+[patch.crates-io]
+targa-finding = { path = "../../../targa-rs/crates/targa-finding" }
+targa-unmask = { path = "../../../targa-unmask-rs" }
+targa-contacts = { path = "../../../targa-contacts-rs" }
+targa-links = { path = "../../../targa-links-rs" }
+targa-lookalike = { path = "../../../targa-lookalike-rs" }
+targa-qr = { path = "../../../targa-qr-rs" }

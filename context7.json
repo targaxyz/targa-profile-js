@@ -1,0 +1,16 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "targa-profile (JavaScript)",
+  "description": "Check a user profile (display name, username, headline, bio, links, avatar) for spam, scams and abuse in JavaScript and TypeScript: contacts and links parked in the name, disguised text, look-alikes of protected names, scam wording in five languages, QR codes in the avatar; every finding with its field and place, plus a risk level.",
+  "folders": [],
+  "excludeFolders": ["test", "scripts", "data"],
+  "excludeFiles": ["src/data.js", "src/unicode.js"],
+  "rules": [
+    "Import named functions: `import { scanProfile } from \"targa-profile\"`. The package is ESM only. scanProfile is synchronous.",
+    "For QR codes in the avatar import scanProfile from \"targa-profile/qr\" (async, needs the targa-qr package); the core entry point never loads it.",
+    "A profile is a plain object: displayName, username, headline, bio, links, and avatar for the qr entry point; app JSON keys such as name, screen_name, about and urls work too.",
+    "Use report.risk to order a review queue, not as a verdict; findings are targa-finding objects: match on `kind`, `label` and `reasons[].code`, never on `detail`.",
+    "A span is relative to its field's text: use fieldText(profile, finding.field).slice(span.start, span.end).",
+    "Put the platform's own contacts in options.allow and the brand names scammers copy in options.protected (a targa-lookalike Protected list, or the names)."
+  ]
+}
