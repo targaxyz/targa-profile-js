@@ -5,15 +5,18 @@
 import { findWith } from "targa-contacts";
 import { atLeast, compareConfidence, confidenceRank, finding, hasReason, reason, span as spanOf, toRust } from "targa-finding";
 import { appLink, findingsWith as linkFindings } from "targa-links";
-import { findingsWith as disguiseFindings, unmaskMapped } from "targa-unmask";
 import { Protected } from "targa-lookalike";
+import { find as findPayments } from "targa-payments";
+import { THOROUGH, findingsWith as disguiseFindings, unmaskMapped } from "targa-unmask";
+import { CATEGORIES, findFields as wordingFields } from "targa-wording";
 
-import { ASK, WARNING } from "./rules.js";
-import { isAlphanumeric, isWhitespace, tokens, trim, utf8Length } from "./token.js";
-import { UNMASK_OPTIONS, getMatcher } from "./wording.js";
+import { trim, utf8Length } from "./token.js";
 
-/** The wording categories, as they appear in a wording finding's label and in its reason code `wording_<category>`. */
-export const CATEGORIES = Object.freeze(["investment", "romance", "job", "giveaway", "adult", "account_sale"]);
+/** The form contacts and links are looked for in a second time. */
+const UNMASK_OPTIONS = THOROUGH;
+
+/** The wording categories of targa-wording, as they appear in a wording finding's label and in its reason code `wording_<category>`. */
+export { CATEGORIES };
 
 /** The fields a finding can be in, in the order findings are reported. */
 export const FIELDS = Object.freeze(["display_name", "username", "headline", "bio", "links", "avatar"]);
@@ -156,6 +159,7 @@ export function resolveOptions(options) {
     contacts: flag(o, "contacts"),
     links: flag(o, "links"),
     wording: flag(o, "wording"),
+    payments: flag(o, "payments"),
     minConfidence,
   };
 }
@@ -192,6 +196,19 @@ function byteLength(text) {
 
 /** Labels of contact findings that name no app: they do not on their own show a way to talk elsewhere. */
 const PLAIN_HANDLE = "handle";
+
+/** Is this a finding of targa-payments? */
+export const payment = (f) => f.kind === "contact" && f.label.startsWith("payment_");
+
+const PAYMENT_REQUESTS = new Set(["payment_seed_phrase", "payment_gift_card", "payment_bank_account"]);
+
+/**
+ * Payment details that pay a scammer when the wording asks for them: a
+ * recovery phrase, gift-card codes, bank or card details. They raise the risk
+ * only together with scam wording: alone they are as common in honest
+ * profiles (an IBAN for invoices, a warning that quotes a phrase).
+ */
+const paymentRequest = (f) => PAYMENT_REQUESTS.has(f.label) && atLeast(f.confidence, "medium");
 
 function addReason(f, code, detail) {
   if (!hasReason(f, code)) f.reasons.push(reason(code, detail));
@@ -270,75 +287,9 @@ export function linkOptions(options) {
   return { allow: options.allow.domains };
 }
 
-// The byte ranges of `text` that stand between quotation marks, as string
-// indices: “…”, «…», „…“, 「…」, 『…』, ‘…’, and "…" or '…' when the mark opens
-// and closes a stretch of words (not an apostrophe inside a word). At most
-// 300 UTF-8 bytes each; an unclosed quote quotes nothing.
-export function quoted(text) {
-  const MAX = 300;
-  const out = [];
-  // The open quote: its start as a string index and in bytes, and its closing mark.
-  let open = null;
-  let prev = -1;
-  const n = text.length;
-  let i = 0;
-  let byte = 0;
-  while (i < n) {
-    const c = text.codePointAt(i);
-    const width = c > 0xffff ? 2 : 1;
-    const len = utf8Length(c >= 0xd800 && c <= 0xdfff ? 0xfffd : c);
-    const next = i + width < n ? text.codePointAt(i + width) : -1;
-    const symmetric = c === 0x22 || c === 0x27 || c === 0x2019;
-    if (open) {
-      const symmetricClose = symmetric && !(prev >= 0 && isWhitespace(prev)) && !(next >= 0 && isAlphanumeric(next));
-      if (c === open.close && (!symmetric || symmetricClose)) {
-        out.push([open.start, i]);
-        open = null;
-      } else if (byte - open.byte > MAX) {
-        open = null;
-      }
-    }
-    if (!open) {
-      let close = -1;
-      switch (c) {
-        case 0x201c:
-          close = 0x201d;
-          break;
-        case 0x201e:
-          close = 0x201c;
-          break;
-        case 0xab:
-          close = 0xbb;
-          break;
-        case 0x300c:
-          close = 0x300d;
-          break;
-        case 0x300e:
-          close = 0x300f;
-          break;
-        case 0x2018:
-          close = 0x2019;
-          break;
-        case 0x22:
-        case 0x27:
-          if (!(prev >= 0 && isAlphanumeric(prev)) && next >= 0 && !isWhitespace(next)) close = c;
-          break;
-        default:
-          break;
-      }
-      // The quote starts after the mark.
-      if (close >= 0) open = { start: i + width, byte: byte + len, close };
-    }
-    prev = c;
-    i += width;
-    byte += len;
-  }
-  return out;
-}
-
 // --- the checks --------------------------------------------------------------
 
-// The contacts, links, disguises and wording of one text field.
+// The contacts, payment details, links and disguises of one text field.
 function scanField(field, options, out) {
   const text = field.text;
   if (trim(text) === "") return;
@@ -351,7 +302,16 @@ function scanField(field, options, out) {
     let fromContacts = bothWays(text, unmasked, (t) => findWith(t, contacts));
     // A username is a handle by nature.
     if (field.name === "username") fromContacts = fromContacts.filter((f) => f.label !== PLAIN_HANDLE);
+    if (options.payments) {
+      // A payment detail says more than the contact it may also be (the
+      // email of a PayPal account, the phone of a Zelle one).
+      const payments = findPayments(text).map(rebuild);
+      fromContacts = fromContacts.filter((c) => !payments.some((p) => c.span && p.span && c.span.start < p.span.end && p.span.start < c.span.end));
+      found.push(...payments);
+    }
     found.push(...fromContacts);
+  } else if (options.payments) {
+    found.push(...findPayments(text).map(rebuild));
   }
   const links = linkOptions(options);
   const fromLinks = bothWays(text, unmasked, (t) => linkFindings(t, links)).filter((f) => !allowedAppLink(f, options));
@@ -371,32 +331,6 @@ function scanField(field, options, out) {
     }
   }
   out.findings.push(...found);
-
-  if (options.wording && (field.name === "display_name" || field.name === "headline" || field.name === "bio")) {
-    const matcher = getMatcher();
-    const plain = unmasked.text;
-    const words = tokens(plain);
-    const hits = matcher.hits(words);
-    const warned = hits.some((h) => h.role === WARNING);
-    const quotes = quoted(plain);
-    for (const hit of hits) {
-      const start = words[hit.first].start;
-      const end = words[hit.end - 1].end;
-      if (hit.role === ASK) {
-        out.asked = true;
-      } else if (hit.role !== WARNING) {
-        const held = quotes.some(([a, b]) => a <= start && end <= b) ? "quoted" : warned ? "warning_context" : null;
-        out.phrases.push({
-          field: field.name,
-          category: hit.role,
-          span: unmasked.originalSpan(start, end),
-          value: plain.slice(start, end),
-          strong: hit.strong,
-          held,
-        });
-      }
-    }
-  }
 }
 
 // Look-alikes of the protected list: the display name, the username, the
@@ -421,7 +355,8 @@ function lookalikes(fields, options, found) {
       if (f.label === "email") {
         const at = f.value.lastIndexOf("@");
         if (at >= 0) hit = prot.checkDomain(f.value.slice(at + 1));
-      } else if (f.label !== "phone" && f.value !== "" && !allowedHandle(options, f.value)) {
+      } else if (f.label !== "phone" && !payment(f) && f.value !== "" && !allowedHandle(options, f.value)) {
+        // A wallet or a card is not a name.
         hit = prot.checkUsername(f.value);
       }
     }
@@ -459,67 +394,28 @@ function cmpUtf8(a, b) {
   return a.length - b.length;
 }
 
-/** Does this finding show a way to talk elsewhere? */
-function offPlatform(f) {
-  if (f.kind === "contact") return f.label !== PLAIN_HANDLE;
-  return f.kind === "link" || f.kind === "qr_code";
-}
-
-/** Does this finding show a messenger, phone or email (not merely a web page)? */
-function messenger(f) {
-  if (f.kind === "contact") return f.label !== PLAIN_HANDLE;
-  if (f.kind === "link") return f.label !== "web";
-  return false;
-}
-
-// Turns the wording phrases into findings with the profile-wide rule.
-function wording(found) {
-  const matcher = getMatcher();
-  const asked = found.asked || found.findings.some(messenger);
-  found.phrases = found.phrases.filter((p) => asked || !matcher.category(p.category).needsAsk);
-  const counts = new Map();
-  for (const p of found.phrases) if (p.held === null) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
-  const several = counts.size >= 2;
-  const elsewhere = found.findings.some(offPlatform);
-  const phrases = found.phrases;
-  found.phrases = [];
-  for (const phrase of phrases) {
-    const category = matcher.category(phrase.category);
-    const f = finding("wording", category.name, phrase.value, {
-      span: phrase.span,
-      field: phrase.field,
-      confidence: "low",
-      reasons: [reason(`wording_${category.name}`, category.detail)],
-    });
-    if (phrase.held === "quoted") {
-      addReason(f, "quoted", "The phrase stands in quotation marks: it is quoted, not used.");
-    } else if (phrase.held !== null) {
-      addReason(f, "warning_context", "The text warns against scams, so the phrase is likely quoted, not used.");
-    } else {
-      if (phrase.strong) {
-        f.confidence = "high";
-        addReason(f, "strong_phrase", "Honest profiles almost never use this phrase.");
-      }
-      if (several) {
-        f.confidence = "high";
-        addReason(f, "several_categories", "The profile uses the wording of more than one kind of scam.");
-      }
-      if (elsewhere) {
-        f.confidence = maxOf(f.confidence, "medium");
-        addReason(f, "off_platform_contact", "The profile also gives a way to reach the person elsewhere.");
-      }
-      if ((counts.get(phrase.category) ?? 0) >= 2) {
-        f.confidence = maxOf(f.confidence, "medium");
-        addReason(f, "repeated_wording", "The profile uses more than one phrase of this kind.");
-      }
+// The wording of the name, headline and bio, read together by targa-wording,
+// then raised when the profile is built around more than one kind of scam.
+function wording(fields, options, found) {
+  if (!options.wording) return;
+  const parts = fields.filter((f) => f.name === "display_name" || f.name === "headline" || f.name === "bio").map((f) => [f.name, f.text]);
+  if (parts.length === 0) return;
+  const added = wordingFields(parts).map(rebuild);
+  // Wording of two kinds, each at medium or more on its own: the profile is
+  // built around a scam.
+  const several = added.filter(counts).length >= 2;
+  for (const f of added) {
+    if (several && counts(f)) {
+      f.confidence = "high";
+      addReason(f, "several_categories", "The profile uses the wording of more than one kind of scam.");
     }
-    found.findings.push(f);
   }
+  found.findings.push(...added);
 }
 
-/** A wording finding that counts: not quoted, not in a warning. */
+/** A wording finding that counts: at medium or more, so not quoted and not in a warning (targa-wording holds those at low). */
 export function counts(f) {
-  return f.kind === "wording" && !hasReason(f, "quoted") && !hasReason(f, "warning_context");
+  return f.kind === "wording" && atLeast(f.confidence, "medium");
 }
 
 /** The overall level, by the rule in the README. */
@@ -528,8 +424,11 @@ function risk(findings) {
   const lookalikeAt = (level) => findings.some((f) => f.kind === "lookalike" && atLeast(f.confidence, level));
   const nameContact = findings.some((f) => hasReason(f, "contact_in_name") && f.confidence === "high");
   const fromQr = findings.some((f) => hasReason(f, "in_qr_code"));
-  const anyWording = wordingAt("low");
-  if (wordingAt("high") || lookalikeAt("high") || (nameContact && anyWording) || (fromQr && anyWording)) return "high";
+  const payRequest = findings.some(paymentRequest);
+  const anyWording = wordingAt("medium");
+  if (wordingAt("high") || lookalikeAt("high") || (nameContact && anyWording) || (fromQr && anyWording) || (payRequest && anyWording)) {
+    return "high";
+  }
   if (wordingAt("medium") || lookalikeAt("medium") || nameContact || fromQr) return "medium";
   return findings.length === 0 ? "none" : "low";
 }
@@ -567,7 +466,7 @@ export class ProfileReport {
     return out;
   }
 
-  /** The wording categories found, each once, in the order of CATEGORIES. Quoted and warned phrases do not count. */
+  /** The wording categories found at medium or high, each once, in the order of CATEGORIES. Low wording (a few words, or wording that is quoted or warned against) does not count. */
   categories() {
     return CATEGORIES.filter((c) => this.findings.some((f) => counts(f) && f.label === c));
   }
@@ -611,16 +510,16 @@ export function scan(input, options, avatar) {
   ];
   const fields = textFields.filter(([, text]) => text !== null).map(([name, text, max]) => ({ name, text: cut(text, max) }));
 
-  const found = { findings: [], phrases: [], asked: false };
+  const found = { findings: [] };
   for (const field of fields) scanField(field, opts, found);
   const avatarError = avatar ? avatar(found, opts) : null;
   lookalikes(fields, opts, found);
-  wording(found);
+  wording(fields, opts, found);
 
   let findings = found.findings.filter(
     (f) =>
       atLeast(f.confidence, opts.minConfidence) &&
-      (f.kind === "contact" ? opts.contacts : f.kind === "link" ? opts.links : true),
+      (payment(f) ? opts.payments : f.kind === "contact" ? opts.contacts : f.kind === "link" ? opts.links : true),
   );
   const order = (f) => {
     const field = FIELDS.indexOf(f.field);

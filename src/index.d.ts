@@ -6,8 +6,9 @@ export type { Confidence, Finding, Kind, Reason, RustFinding, Span } from "targa
 export type { AllowList } from "targa-contacts";
 export { Protected } from "targa-lookalike";
 
-/** A wording category: a wording finding's `label`, and its reason code `wording_<category>`. */
-export type Category = "investment" | "romance" | "job" | "giveaway" | "adult" | "account_sale";
+/** A wording category of targa-wording: a wording finding's `label`, and its reason code `wording_<category>`. */
+export type { Category } from "targa-wording";
+import type { Category } from "targa-wording";
 
 /** A field a finding can be in: a finding's `field`. */
 export type Field = "display_name" | "username" | "headline" | "bio" | "links" | "avatar";
@@ -89,12 +90,14 @@ export interface ProfileOptions {
   protected?: Protected | Iterable<string> | null;
   /** Report disguised text. Default true. */
   disguise?: boolean;
-  /** Report contacts. Default true. Contacts still count for the confidence of wording findings when off. */
+  /** Report contacts. Default true. A contact in the name or a QR code still counts for the risk when off. */
   contacts?: boolean;
   /** Report links. Default true, and counted like contacts when off. */
   links?: boolean;
-  /** Report scam wording. Default true. */
+  /** Report scam wording (targa-wording, over the name, headline and bio read together). Default true. */
   wording?: boolean;
+  /** Report payment details (targa-payments): wallets, payment handles, bank and card details, gift-card codes, recovery phrases. Default true. */
+  payments?: boolean;
   /** Leave out findings below this confidence. Default "low", which reports everything. The risk is worked out from the findings kept. */
   minConfidence?: Confidence;
 }
@@ -107,6 +110,7 @@ export interface ResolvedOptions {
   contacts: boolean;
   links: boolean;
   wording: boolean;
+  payments: boolean;
   minConfidence: Confidence;
 }
 
@@ -134,7 +138,7 @@ export declare class ProfileReport {
   maxConfidence(): Confidence | null;
   /** The findings grouped by field, fields in alphabetical order. */
   byField(): Record<string, Finding[]>;
-  /** The wording categories found, each once, in the order of CATEGORIES. Quoted and warned phrases do not count. */
+  /** The wording categories found at medium or high, each once, in the order of CATEGORIES. Low wording (a few words, or wording that is quoted or warned against) does not count. */
   categories(): Category[];
   /** The report exactly as the Rust crate serializes it: spans in UTF-8 bytes. */
   toRust(): RustReport;

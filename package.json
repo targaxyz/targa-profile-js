@@ -1,8 +1,8 @@
 {
   "name": "targa-profile",
-  "version": "0.1.0",
-  "description": "Check user profiles for spam, scams and abuse: contacts and links parked in names and bios, disguised text, look-alikes of protected names, scam wording in five languages, QR codes in avatars.",
-  "keywords": ["spam", "scam", "moderation", "trust-safety", "profile", "anti-spam", "fraud", "romance-scam", "impersonation", "dating", "marketplace", "job-board"],
+  "version": "0.2.0",
+  "description": "Check user profiles for spam, scams and abuse: contacts and links parked in names and bios, disguised text, look-alikes of protected names, scam wording in ten categories and five languages, payment details, QR codes in avatars.",
+  "keywords": ["spam", "scam", "moderation", "trust-safety", "profile", "anti-spam", "fraud", "romance-scam", "impersonation", "dating", "marketplace", "job-board", "payments"],
   "homepage": "https://targa.dev/developers",
   "repository": {
     "type": "git",
@@ -25,7 +25,7 @@
   },
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
-  "files": ["src", "LICENSE-UNICODE", "llms.txt"],
+  "files": ["src", "llms.txt"],
   "engines": {
     "node": ">=18"
   },
@@ -34,7 +34,9 @@
     "targa-finding": "^0.1.0",
     "targa-links": "^0.2.0",
     "targa-lookalike": "^0.3.0",
-    "targa-unmask": "^0.2.0"
+    "targa-payments": "^0.1.0",
+    "targa-unmask": "^0.2.0",
+    "targa-wording": "^0.1.0"
   },
   "peerDependencies": {
     "targa-qr": "^0.1.0"
@@ -48,7 +50,6 @@
     "targa-qr": "^0.1.0"
   },
   "scripts": {
-    "test": "node --test",
-    "build:data": "node scripts/build-data.mjs"
+    "test": "node --test"
   }
 }

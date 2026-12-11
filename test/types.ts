@@ -7,6 +7,7 @@ import {
   RISKS,
   fieldText,
   readProfile,
+  resolveOptions,
   riskRank,
   scanProfile,
   type Category,
@@ -37,6 +38,7 @@ const text: string | null = fieldText({ bio: "hello" }, "bio");
 const name: string | null = readProfile({ screen_name: "mia" }).username;
 const fields: readonly Field[] = FIELDS;
 const all: readonly Category[] = CATEGORIES;
+const pay: boolean = resolveOptions({ payments: false }).payments;
 const levels: readonly Risk[] = RISKS;
 const rank: number = riskRank("high") + MAX_BIO;
 const qrOptions: QrProfileOptions = { qr: true, qrOptions: { timeBudget: 100 } };

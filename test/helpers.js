@@ -32,6 +32,7 @@ export function caseOptions(spec) {
     contacts: spec.contacts,
     links: spec.links,
     wording: spec.wording,
+    payments: spec.payments,
     minConfidence: spec.min_confidence,
     qr: spec.qr,
   };

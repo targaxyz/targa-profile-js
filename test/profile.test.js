@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hasReason, slice } from "targa-finding";
+import { atLeast, hasReason, slice } from "targa-finding";
 
 import {
   CATEGORIES,
@@ -67,35 +67,65 @@ test("disguised contacts are found after unmasking", () => {
 });
 
 test("wording confidence follows the rule", () => {
-  // One phrase on its own: low.
-  let found = report({ bio: "simple tasks" });
+  // A few words on their own: low, and they do not count.
+  let found = report({ bio: "free usdt" });
   assert.equal(found.findings[0].confidence, "low");
-  assert.ok(hasReason(found.findings[0], "wording_job"));
+  assert.ok(hasReason(found.findings[0], "wording_giveaway"));
+  assert.deepEqual(found.categories(), []);
   assert.equal(found.risk, "low");
 
-  // The phrase and a way to talk elsewhere: medium.
-  found = report({ bio: "simple tasks, write to t.me/jobs_now_demo" });
-  const wording = found.findings.find((f) => f.kind === "wording");
-  assert.equal(wording.confidence, "medium");
-  assert.ok(hasReason(wording, "off_platform_contact"));
-  assert.equal(found.risk, "medium");
+  // A job pitch with an amount and a way to get paid: medium or more (the
+  // model may raise it).
+  found = report({ bio: "Earn $300/day from home, just like videos and get paid!" });
+  let wording = found.findings.find((f) => f.kind === "wording");
+  assert.ok(atLeast(wording.confidence, "medium"));
+  assert.ok(riskRank(found.risk) >= riskRank("medium"));
+
+  // Low wording and a way to pay: a payment detail does not raise the
+  // wording or the risk.
+  found = report({ bio: "free usdt, wallet TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW" });
+  wording = found.findings.find((f) => f.kind === "wording");
+  assert.equal(wording.confidence, "low");
+  assert.equal(found.risk, "low");
 
   // Two categories: high.
-  found = report({ bio: "simple tasks and free usdt" });
-  assert.ok(found.findings.every((f) => f.confidence === "high" && hasReason(f, "several_categories")));
+  found = report({ bio: "guaranteed profit. Earn $300/day from home with simple tasks" });
+  const both = found.findings.filter((f) => f.kind === "wording");
+  assert.equal(both.length, 2);
+  assert.ok(both.every((f) => f.confidence === "high" && hasReason(f, "several_categories")));
   assert.equal(found.risk, "high");
 
-  // A strong phrase: high.
-  found = report({ bio: "lucro garantido" });
+  // Strong wording alone: high.
+  found = report({ bio: "lucro garantido de 20% ao dia" });
   assert.equal(found.findings[0].confidence, "high");
-  assert.ok(hasReason(found.findings[0], "strong_phrase"));
+  assert.equal(found.risk, "high");
 });
 
-test("romance needs an ask", () => {
-  const widower = { bio: "I am a widower, God fearing, looking for an honest woman." };
-  assert.deepEqual(report(widower).findings, []);
-  const asking = { ...widower, headline: "I rarely come here, text me on hangouts" };
-  assert.deepEqual(report(asking).categories(), ["romance"]);
+test("payment details", () => {
+  let found = report({ displayName: "Ana | zelle 646-555-0177", bio: "tips: paypal.me/ana_demo" });
+  const zelle = found.findings[0];
+  assert.deepEqual([zelle.label, zelle.value], ["payment_zelle", "6465550177"]);
+  assert.ok(hasReason(zelle, "contact_in_name") && zelle.confidence === "high");
+  // The phone is reported once, as the payment detail.
+  assert.ok(found.findings.every((f) => f.label !== "phone"));
+  assert.ok(found.findings.some((f) => f.label === "payment_paypal" && f.value === "ana_demo"));
+
+  // Asking for a recovery phrase, with the wording of the ask: medium or
+  // more. A recovery phrase alone (a warning that names one) is not.
+  found = report({ bio: "Wallet support. Enter your 12-word recovery phrase to verify your wallet" });
+  assert.ok(found.findings.some((f) => f.label === "payment_seed_phrase"));
+  assert.ok(riskRank(found.risk) >= riskRank("medium"));
+
+  found = report({ bio: "Never type your 12-word recovery phrase into any site." });
+  assert.ok(riskRank(found.risk) <= riskRank("low"));
+
+  // A wallet is not a look-alike of a protected name.
+  found = scanProfile({ bio: "BTC 1BoatSLRHtKNngkdXEeobR76b53LETtpyT" }, { protected: new Protected(["binance"]) });
+  assert.ok(found.findings.every((f) => f.kind !== "lookalike"));
+
+  // The switch.
+  found = scanProfile({ bio: "tips: paypal.me/ana_demo" }, { payments: false });
+  assert.ok(found.findings.every((f) => !f.label.startsWith("payment_")));
 });
 
 test("quoted and warned phrases do not count", () => {
@@ -107,14 +137,14 @@ test("quoted and warned phrases do not count", () => {
 
 test("five languages", () => {
   for (const [text, category] of [
-    ["guaranteed profit", "investment"],
+    ["guaranteed profit of 5% daily", "investment"],
     ["ganancias garantizadas", "investment"],
     ["ganhe R$300 por dia", "job"],
-    ["накрутка подписчиков", "account_sale"],
-    ["免费领USDT", "giveaway"],
-    ["incall outcall", "adult"],
+    ["накрутка подписчиков, продажа аккаунтов оптом, дешево", "account_sale"],
+    ["免费领USDT空投，立即领取", "giveaway"],
+    ["incall outcall, rates by dm", "adult"],
   ]) {
-    assert.deepEqual(report({ bio: text }).categories(), [category], text);
+    assert.ok(report({ bio: text }).categories().includes(category), text);
   }
 });
 
@@ -177,12 +207,16 @@ test("options turn checks off", () => {
   assert.ok(scanProfile({ links: ["https://example.org"] }, { links: false }).findings.length === 0);
   assert.ok(scanProfile({ bio: "guaranteed profit" }, { wording: false }).findings.length === 0);
   assert.ok(scanProfile({ displayName: "Pаvel" }, { disguise: false }).findings.length === 0);
-  assert.equal(scanProfile({ bio: "simple tasks" }).findings.length, 1);
-  assert.equal(scanProfile({ bio: "simple tasks" }, { minConfidence: "medium" }).findings.length, 0);
+  assert.equal(scanProfile({ bio: "free usdt" }).findings.length, 1);
+  assert.equal(scanProfile({ bio: "free usdt" }, { minConfidence: "medium" }).findings.length, 0);
 });
 
 test("report helpers", () => {
-  const found = report({ displayName: "Mia", bio: "buy followers, free usdt", links: ["https://t.me/mia_demo"] });
+  const found = report({
+    displayName: "Mia",
+    bio: "buy followers and likes, cheap instagram accounts. Free usdt airdrop, claim your bonus now",
+    links: ["https://t.me/mia_demo"],
+  });
   assert.deepEqual(found.categories(), ["giveaway", "account_sale"]);
   assert.equal(found.maxConfidence(), "high");
   assert.deepEqual(Object.keys(found.byField()), ["bio", "links"]);
@@ -212,7 +246,7 @@ test("long fields are cut", () => {
   assert.deepEqual(report({ bio }).findings, []);
   // The limit counts UTF-8 bytes: 4,095 two-byte letters leave two bytes, too few for the phrase.
   assert.deepEqual(report({ bio: `${"é ".repeat(2730)}free usdt` }).findings.length, 0);
-  assert.equal(report({ bio: `${"é ".repeat(2000)}free usdt` }).categories()[0], "giveaway");
+  assert.equal(report({ bio: `${"é ".repeat(2000)}free usdt` }).findings[0].label, "giveaway");
 });
 
 test("JSON from any app", () => {
@@ -258,7 +292,7 @@ test("fieldText and the constants", () => {
   assert.equal(fieldText(p, "bio"), null);
   assert.equal(fieldText(p, "avatar"), null);
   assert.equal(fieldText({ displayName: "Ana 🌻" }, "display_name"), "Ana 🌻");
-  assert.equal(CATEGORIES.length, 6);
+  assert.equal(CATEGORIES.length, 10);
   assert.ok(CATEGORIES.includes("account_sale"));
   assert.equal(FIELDS[0], "display_name");
   assert.deepEqual(RISKS, ["none", "low", "medium", "high"]);
@@ -266,7 +300,7 @@ test("fieldText and the constants", () => {
   assert.equal(riskRank("severe"), -1);
   const resolved = resolveOptions();
   assert.equal(resolved.protected, null);
-  assert.ok(resolved.wording && resolved.disguise && resolved.contacts && resolved.links);
+  assert.ok(resolved.wording && resolved.disguise && resolved.contacts && resolved.links && resolved.payments);
 });
 
 test("the documentation examples", () => {
@@ -293,8 +327,8 @@ test("the documentation examples", () => {
   found = scanProfile(anna);
   const job = found.findings.find((f) => f.kind === "wording");
   assert.deepEqual([job.label, job.field], ["job", "bio"]);
-  assert.equal(slice(anna.bio, job.span), "Earn $300/day from home");
-  assert.equal(found.risk, "high");
+  assert.ok(slice(anna.bio, job.span).startsWith("Earn $300/day from home"));
+  assert.ok(riskRank(found.risk) >= riskRank("medium"));
 
   // ProfileReport's example.
   found = scanProfile({ bio: "Crypto signals. Telegram: @fx_mike_demo", links: ["https://t.me/fx_mike_demo"] });

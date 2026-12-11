@@ -21,3 +21,5 @@ targa-contacts = { path = "../../../targa-contacts-rs" }
 targa-links = { path = "../../../targa-links-rs" }
 targa-lookalike = { path = "../../../targa-lookalike-rs" }
 targa-qr = { path = "../../../targa-qr-rs" }
+targa-wording = { path = "../../../targa-wording-rs" }
+targa-payments = { path = "../../../targa-payments-rs" }

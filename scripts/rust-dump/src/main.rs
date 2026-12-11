@@ -1,29 +1,10 @@
 //! Reads parity cases (JSON) on stdin and writes the Rust report of each on
-//! stdout. `alnum` instead writes the code point ranges for which
-//! `char::is_alphanumeric` holds, with the Unicode version.
+//! stdout.
 
 use std::io::Read;
 
 use serde_json::{json, Value};
 use targa_profile::{scan_profile, AllowList, Avatar, Confidence, Profile, ProfileOptions, Protected};
-
-fn alnum() -> Value {
-    let mut out = Vec::new();
-    let mut start: Option<u32> = None;
-    for cp in 0..=0x11_0000u32 {
-        let yes = char::from_u32(cp).is_some_and(char::is_alphanumeric);
-        match (yes, start) {
-            (true, None) => start = Some(cp),
-            (false, Some(s)) => {
-                out.push(json!([s, cp - 1]));
-                start = None;
-            }
-            _ => {}
-        }
-    }
-    let (a, b, c) = char::UNICODE_VERSION;
-    json!({ "unicode_version": format!("{a}.{b}.{c}"), "ranges": out })
-}
 
 fn strings(value: &Value) -> Vec<String> {
     value
@@ -51,6 +32,7 @@ fn options(spec: &Value) -> ProfileOptions {
         .contacts(flag("contacts"))
         .links(flag("links"))
         .wording(flag("wording"))
+        .payments(flag("payments"))
         .qr(flag("qr"));
     if let Some(level) = spec.get("min_confidence").and_then(Value::as_str) {
         options = options.min_confidence(match level {
@@ -69,10 +51,6 @@ fn fill(piece: &str, size: usize) -> String {
 }
 
 fn main() {
-    if std::env::args().nth(1).as_deref() == Some("alnum") {
-        println!("{}", alnum());
-        return;
-    }
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input).unwrap();
     let cases: Vec<Value> = serde_json::from_str(&input).unwrap();

@@ -34,7 +34,7 @@ test("a QR code in the avatar", async () => {
   assert.ok(hasReason(link, "in_qr_code") && link.span === undefined);
   assert.equal(found.risk, "medium");
 
-  const withWording = await scanProfile({ bio: "free usdt", avatar: invite() });
+  const withWording = await scanProfile({ bio: "free usdt airdrop, claim your bonus now", avatar: invite() });
   assert.equal(withWording.risk, "high");
 });
 

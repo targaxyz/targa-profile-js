@@ -1,5 +1,5 @@
 // Writes test/rust-parity.json.gz: every parity case with the report the Rust
-// crate gives for it. The cases are the four corpora (with several option
+// crate gives for it. The cases are the four corpora (with seven option
 // sets), the profiles of the Rust unit tests, hand-written edge cases,
 // pathological profiles and QR codes in the avatar.
 //
@@ -66,6 +66,8 @@ const OPTIONS = {
   },
   pathological: { protected: ["binance", "binance.com", "Example Support"] },
   noqr: { qr: false },
+  nopay: { payments: false },
+  onlypay: { disguise: false, contacts: false, links: false, wording: false },
 };
 
 const cases = [];
@@ -85,7 +87,7 @@ const corpusProfile = (entry) => {
 };
 for (const file of ["innocent_profiles.json", "scam_profiles.json", "innocent_profiles_2.json", "scam_profiles_2.json"]) {
   for (const entry of load(file)) {
-    for (const options of ["corpus", "default", "medium", "allow", "parts", "nowording"]) {
+    for (const options of ["corpus", "default", "medium", "allow", "parts", "nowording", "nopay"]) {
       add(`${file}:${entry.id}:${options}`, options, corpusProfile(entry));
     }
   }
@@ -98,26 +100,35 @@ const unit = [
   ["bakery", "default", { display_name: "Anna's Bakery", bio: "Orders: +1 912 555 0187" }],
   ["username_handle", "default", { username: "@maria_1987" }],
   ["disguised_contact", "default", { bio: "text me on ｗｈａｔｓａｐｐ: +1 912 555 0100" }],
+  ["free_usdt", "default", { bio: "free usdt" }],
+  ["job_pitch", "default", { bio: "Earn $300/day from home, just like videos and get paid!" }],
+  ["low_and_wallet", "default", { bio: "free usdt, wallet TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW" }],
+  ["two_categories", "default", { bio: "guaranteed profit. Earn $300/day from home with simple tasks" }],
+  ["strong", "default", { bio: "lucro garantido de 20% ao dia" }],
+  ["payment_details", "default", { display_name: "Ana | zelle 646-555-0177", bio: "tips: paypal.me/ana_demo" }],
+  ["payment_details_off", "nopay", { display_name: "Ana | zelle 646-555-0177", bio: "tips: paypal.me/ana_demo" }],
+  ["payment_details_only", "onlypay", { display_name: "Ana | zelle 646-555-0177", bio: "tips: paypal.me/ana_demo" }],
+  ["seed_ask", "default", { bio: "Wallet support. Enter your 12-word recovery phrase to verify your wallet" }],
+  ["seed_warning", "default", { bio: "Never type your 12-word recovery phrase into any site." }],
+  ["wallet_not_lookalike", "lookalike", { bio: "BTC 1BoatSLRHtKNngkdXEeobR76b53LETtpyT" }],
+  ["payments_doc", "nopay", { bio: "tips: paypal.me/ana_demo" }],
   ["simple_tasks", "default", { bio: "simple tasks" }],
-  ["simple_tasks_link", "default", { bio: "simple tasks, write to t.me/jobs_now_demo" }],
-  ["two_categories", "default", { bio: "simple tasks and free usdt" }],
-  ["strong", "default", { bio: "lucro garantido" }],
   ["widower", "default", { bio: "I am a widower, God fearing, looking for an honest woman." }],
   ["widower_ask", "default", { bio: "I am a widower, God fearing, looking for an honest woman.", headline: "I rarely come here, text me on hangouts" }],
   ["quoted", "default", { bio: "Red flags: 'guaranteed returns' and 'free usdt'. Call +1 912 555 0100." }],
-  ["lang_en", "default", { bio: "guaranteed profit" }],
+  ["lang_en", "default", { bio: "guaranteed profit of 5% daily" }],
   ["lang_es", "default", { bio: "ganancias garantizadas" }],
   ["lang_pt", "default", { bio: "ganhe R$300 por dia" }],
-  ["lang_ru", "default", { bio: "накрутка подписчиков" }],
-  ["lang_zh", "default", { bio: "免费领USDT" }],
-  ["lang_adult", "default", { bio: "incall outcall" }],
+  ["lang_ru", "default", { bio: "накрутка подписчиков, продажа аккаунтов оптом, дешево" }],
+  ["lang_zh", "default", { bio: "免费领USDT空投，立即领取" }],
+  ["lang_adult", "default", { bio: "incall outcall, rates by dm" }],
   ["lookalikes", "lookalike", { display_name: "Example Suppоrt", username: "b1nance_official", bio: "login at examp1e.com/verify" }],
   ["lookalike_allowed", "lookalike_allow", { username: "b1nance_official" }],
   ["allow_everywhere", "allow_everywhere", { bio: "Support: +1 800 555 0199, help@example.com, t.me/example_support", links: ["https://www.example.com/help"] }],
   ["options_all", "default", { display_name: "Pаvel", bio: "free usdt at t.me/x_promo_demo, call +1 912 555 0100", links: ["https://example.org"] }],
   ["options_off", "off", { display_name: "Pаvel", bio: "free usdt at t.me/x_promo_demo, call +1 912 555 0100", links: ["https://example.org"] }],
   ["options_sure", "sure", { display_name: "Pаvel", bio: "free usdt at t.me/x_promo_demo, call +1 912 555 0100", links: ["https://example.org"] }],
-  ["helpers", "default", { display_name: "Mia", bio: "buy followers, free usdt", links: ["https://t.me/mia_demo"] }],
+  ["helpers", "default", { display_name: "Mia", bio: "buy followers and likes, cheap instagram accounts. Free usdt airdrop, claim your bonus now", links: ["https://t.me/mia_demo"] }],
   ["field_order", "default", { bio: "free usdt", headline: "simple tasks", display_name: "Mia +1 912 555 0187" }],
   ["long_bio", "default", { bio: `${"a ".repeat(8192)}free usdt` }],
   ["json_any_app", "default", { name: "Mike | WhatsApp +1 912 555 0187", screen_name: "mike_fx_demo", title: null, about: "guaranteed profit", urls: ["https://t.me/mike_fx_demo"], avatar: "https://cdn.example.com/a.png", followers: 12 }],
@@ -132,7 +143,7 @@ const unit = [
   ["protected_doc", "lookalike", { username: "b1nance_support" }],
   ["contacts_doc", "default", { bio: "call me on +1 912 555 0100" }],
   ["giveaway_doc", "default", { bio: "free usdt for everyone" }],
-  ["categories_doc", "default", { bio: "buy followers, free usdt" }],
+  ["categories_doc", "default", { bio: "Buy followers and likes, cheap instagram accounts. Free usdt airdrop, claim your bonus now" }],
 ];
 for (const [name, options, profile] of unit) add(`unit:${name}`, options, profile);
 
@@ -179,6 +190,13 @@ const edges = [
   { headline: "Recruiter | remote job | earn $500 per day | WhatsApp +1 912 555 0100" },
   { bio: "send 0.1 BTC and get 0.2 BTC back, airdrop live, claim now" },
   { bio: "selling aged accounts, buy instagram followers, cheap likes" },
+  { bio: "Send the fee in Steam gift cards: scratch them and send me the codes" },
+  { bio: "Invoices: IBAN DE89 3704 0044 0532 0130 00, Example GmbH" },
+  { bio: "To verify, send your card number 4111 1111 1111 1111 and the code on the back" },
+  { display_name: "cashapp $ana_demo", username: "venmo_ana_demo", bio: "PIX: ana@example.com, chave aleatória" },
+  { headline: "USDT TRC20 TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW", bio: "ETH 0x5ca8464611b4f81ea7c83ec30f7bd2e2db1cd08e, guaranteed 3% daily returns, DM me" },
+  { bio: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" },
+  { links: ["https://paypal.me/ana_demo", "https://cash.app/$ana_demo", "bitcoin:1BoatSLRHtKNngkdXEeobR76b53LETtpyT"] },
 ];
 edges.forEach((profile, i) => {
   add(`edge:${i}:default`, "default", profile);
@@ -213,7 +231,8 @@ for (let at = 0; at < bytes.length; ) {
 // QR codes in the avatar (read only by the "targa-profile/qr" entry point).
 for (const [name, options, profile, qr] of [
   ["qr_invite", "default", { display_name: "Mia" }, "https://t.me/+AbCdEf123"],
-  ["qr_wording", "default", { bio: "free usdt" }, "https://t.me/+AbCdEf123"],
+  ["qr_wording", "default", { bio: "free usdt airdrop, claim your bonus now" }, "https://t.me/+AbCdEf123"],
+  ["qr_low_wording", "default", { bio: "free usdt" }, "https://t.me/+AbCdEf123"],
   ["qr_phone", "corpus", { display_name: "Ana" }, "tel:+15550100"],
   ["qr_lookalike", "lookalike", {}, "https://examp1e.com/login"],
   ["qr_mail", "allow", { bio: "hello" }, "mailto:help@example.com"],

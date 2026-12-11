@@ -1,6 +1,6 @@
 # targa-profile (JavaScript / TypeScript)
 
-> JavaScript library that checks a user profile from any platform (chat app, dating app, job board, marketplace) for the marks of spam, scams and abuse: phone numbers, emails, messenger handles and links parked in the display name, username, headline and bio (also when disguised), disguised text, look-alikes of the names and domains you protect, scam wording in six categories (investment, romance, job, giveaway, adult, account_sale) and five languages (English, Spanish, Portuguese, Russian, Chinese), and QR codes in the avatar. Returns every finding with its field, its place in that field, a confidence and reasons, plus a risk level (none, low, medium, high). ES modules, TypeScript types, MIT. Node.js 18+, Deno, Bun, browsers. Install: `npm install targa-profile` (and `targa-qr` for avatars). Same reports as the Rust crate targa-profile.
+> JavaScript library that checks a user profile from any platform (chat app, dating app, job board, marketplace) for the marks of spam, scams and abuse: phone numbers, emails, messenger handles and links parked in the display name, username, headline and bio (also when disguised), disguised text, look-alikes of the names and domains you protect, scam wording in ten categories (investment, job, romance, giveaway, marketplace, impersonation, phishing, adult, account_sale, extortion) and five languages (English, Spanish, Portuguese, Russian, Chinese), payment details (crypto addresses, recovery phrases, payment handles, gift-card requests, IBANs, card numbers), and QR codes in the avatar. Returns every finding with its field, its place in that field, a confidence and reasons, plus a risk level (none, low, medium, high). ES modules, TypeScript types, MIT. Node.js 18+, Deno, Bun, browsers. Install: `npm install targa-profile` (and `targa-qr` for avatars). Same reports as the Rust crate targa-profile.
 
 ## When to use it
 
@@ -15,7 +15,7 @@ It reports what it finds and why; it is not a verdict. Act automatically only on
 - `scanProfile(profile, options?) -> ProfileReport` (sync): `report.findings`, `report.risk`, `report.avatarError`, `report.categories()`, `report.byField()`, `report.maxConfidence()`, `report.toRust()`.
 - `import { scanProfile } from "targa-profile/qr"`: the same, async, plus QR codes in `profile.avatar` (Uint8Array image file or `{ width, height, pixels }` grey pixels). `scanAvatar(avatar, qrOptions?)`.
 - Profile: `{ displayName, username, headline, bio, links: [] }`; also `display_name`, `name`, `screen_name`, `title`, `about`, `description`, `urls` and other app keys. null = missing.
-- Options: `allow: { phones, emails, handles, domains }`, `protected` (targa-lookalike `Protected` or a list of names), `disguise`, `contacts`, `links`, `wording` (booleans, default true), `minConfidence` ("low"), and `qr`, `qrOptions` for the qr entry point.
+- Options: `allow: { phones, emails, handles, domains }`, `protected` (targa-lookalike `Protected` or a list of names), `disguise`, `contacts`, `links`, `wording`, `payments` (booleans, default true), `minConfidence` ("low"), and `qr`, `qrOptions` for the qr entry point.
 - `readProfile`, `fieldText(profile, field)`, `resolveOptions`, `CATEGORIES`, `FIELDS`, `RISKS`, `riskRank`, `MAX_DISPLAY_NAME` (512), `MAX_USERNAME` (256), `MAX_HEADLINE` (1024), `MAX_BIO` (8192), `MAX_LINKS` (8192) in UTF-8 bytes, `Protected`.
 
 ## Examples
@@ -38,9 +38,9 @@ copy.findings.find((f) => f.kind === "lookalike").value; // "binance"
 
 ## Findings
 
-Kinds: `contact` (targa-contacts), `link` (targa-links), `disguise` (targa-unmask), `lookalike` (targa-lookalike), `qr_code` (targa-qr), `wording` (label = category). Reasons of this package: `contact_in_name`, `found_after_unmasking`, `in_qr_code`, `wording_<category>`, `strong_phrase`, `several_categories`, `off_platform_contact`, `repeated_wording`, `quoted`, `warning_context`.
+Kinds: `contact` (targa-contacts), `link` (targa-links), `disguise` (targa-unmask), `lookalike` (targa-lookalike), `qr_code` (targa-qr), `wording` (targa-wording; label = category), `contact` with a `payment_*` label (targa-payments). Reasons of this package: `contact_in_name`, `found_after_unmasking`, `in_qr_code`, `several_categories`; wording findings also carry targa-wording's `wording_<category>`, `signal_<family>`, `quoted`, `warning_context`.
 
-Risk: high = wording at high, a look-alike at high, or wording with a high contact in the name or a QR contact; medium = wording or look-alike at medium, a high contact in the name, a contact or link from a QR code; low = any other finding; none = nothing.
+Risk (wording = a wording finding at medium or more): high = wording at high, a look-alike at high, or wording with a high contact in the name, a QR contact, or a request for a recovery phrase, gift-card codes or bank details; medium = wording or look-alike at medium, a high contact in the name, a contact or link from a QR code; low = any other finding (low wording, a wallet in the bio); none = nothing.
 
 ## Links
 
